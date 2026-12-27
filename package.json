@@ -1,0 +1,17 @@
+{
+  "name": "form-constants",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A five-minute generated psychedelic fly-through for Quest 3 (WebXR)",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node test/check.mjs && node test/controls.mjs && node test/hands.mjs",
+    "seeds": "node test/safe-seeds.mjs"
+  },
+  "devDependencies": {
+    "iwer": "^2.10.0",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0"
+  }
+}

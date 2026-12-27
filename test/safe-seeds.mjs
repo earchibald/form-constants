@@ -1,0 +1,7 @@
+// Writes src/seeds.js: the seeds "New seed" may pick, each measured untouched, mashed at 2 Hz, and with waves as fast as they go.
+// Run it again after changing anything visible: npm run seeds. Needs Chrome.
+import fs from 'node:fs'; import { start } from './xr.mjs'; import { measure } from './flash.mjs';
+const WANT = +process.argv[2] || 240, S = await start(8195), good = [], bad = []; let n = 0; const next = () => { n++; return 1 + (n*61169) % 99991; };
+try { await Promise.all([0, 1, 2, 3, 4].map(async () => { const p = await S.b.newPage({ viewport: { width: 192, height: 144 } }); await p.goto(S.url + '?test=1'); await p.waitForFunction(() => window.__ride);
+  while (good.length < WANT) { const seed = next(); let ok = true; for (const e of ['', '&play=2', '&play=2&only=wave']) { const r = await measure(p, `seed=${seed}${e}`); if (r.lum[0] > 6 || r.red[0] > 6) { ok = false; break; } } (ok ? good : bad).push(seed); if ((good.length + bad.length) % 20 === 0) console.log(good.length, 'passed,', bad.length, 'did not'); } })); } finally { await S.stop(); }
+good.sort((a, b) => a - b); fs.writeFileSync(new URL('../src/seeds.js', import.meta.url), `// Written by test/safe-seeds.mjs. ${good.length} of ${good.length + bad.length} seeds stayed within the flash limit, untouched and mashed.\nexport const SEEDS = [${good.join(',')}];\n`); console.log(good.length, 'passed,', bad.length, 'did not');

@@ -1,0 +1,52 @@
+// Plays the ride with an emulated Quest 3's controllers, and measures the score.
+import { start, checker, out } from './xr.mjs';
+const check = checker(), S = await start(8197);
+try { const p = await S.b.newPage({ viewport: { width: 1400, height: 760 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto(S.url + '?emulate=1'); await p.waitForFunction(() => window.__ride);
+  // Arithmetic first: what passes you, passes on the beat.
+  const beat = await p.evaluate(async () => { const r = await import('/src/ride.js'), m = (x, n) => Math.abs(x - Math.round(x/n)*n), g = [], f = []; for (let k = 336; k <= 399; k++) g.push(m(r.integral('speed', k*r.BEAT) - r.GATE0, 6)/9.6); for (let t = 75; t <= 105; t += r.BAR) f.push(m(r.integral('speed', t) + 8 - r.FLOWER0, 7.5)/3); return [Math.max(...g), Math.max(...f)]; });
+  check('A gate passes on every beat of Descent', beat[0] < .005, `worst ${(beat[0]*1000).toFixed(2)} ms`); check('A flower passes on every bar of Giant / Ant', beat[1] < .005, `worst ${(beat[1]*1000).toFixed(2)} ms`);
+  await p.click('#vr'); await p.waitForTimeout(1200);
+  const setup = () => { const w = window.w = ms => new Promise(r => setTimeout(r, ms)), L = window.L = __xr.controllers.left, Q = window.Q = __xr.controllers.right, d = __xr.position; L.position.set(d.x-.2, d.y-.3, d.z-.35); Q.position.set(d.x+.2, d.y-.3, d.z-.35);
+    window.press = async (c, id, ms = 90) => { c.updateButtonValue(id, 1); await w(ms); c.updateButtonValue(id, 0); await w(90); }; window.until = async (f, s = 9) => { const e = performance.now() + s*1000; while (!f() && performance.now() < e) await w(10); return !!f(); }; };
+  await p.evaluate(setup);
+  const r = await p.evaluate(async () => { const R = __ride, o = {}, near = (x, n, e) => Math.abs(x - Math.round(x/n)*n) < e, B = .625, U = R.U;
+    const mine = f => R.play.waves.length ? f(R.play.waves.at(-1)) : false;
+    R.seek(41); await w(300); const t0 = R.t; await press(Q, 'trigger'); o['trigger wave starts on a beat'] = mine(x => near(x.t, B, 1e-6) && x.t > t0);
+    // Every bend: moves, and comes back to exactly nothing.
+    const axis = (c, x, y) => c.updateAxes('thumbstick', x, y);
+    const bends = { 'right trigger thins the wall': [() => Q.updateButtonValue('trigger', 1), () => Q.updateButtonValue('trigger', 0), () => R.play.b.rt], 'left trigger surges': [() => L.updateButtonValue('trigger', 1), () => L.updateButtonValue('trigger', 0), () => R.play.b.lt],
+      'left stick twists': [() => axis(L, 1, 0), () => axis(L, 0, 0), () => U.uTwist.value], 'left stick up deepens': [() => axis(L, 0, -1), () => axis(L, 0, 0), () => U.uInt.value - 1], 'right stick shifts hue': [() => axis(Q, 1, 0), () => axis(Q, 0, 0), () => U.uHue.value], 'right stick up adds lustre': [() => axis(Q, 0, -1), () => axis(Q, 0, 0), () => U.uSplit.value - .35],
+      'grip steers the path': [() => { Q.updateButtonValue('squeeze', 1); }, () => { Q.updateButtonValue('squeeze', 0); }, () => U.uGrab.value.x] };
+    for (const [n, [on, off, get]] of Object.entries(bends)) { on(); await w(80); if (n[0] === 'g') Q.position.x += .2; const early = get(); await w(700); const late = get(); off(); if (n[0] === 'g') Q.position.x -= .2; await w(2600); o[n] = late > .15 && early < late || `early ${early} late ${late}`; o[n + ', and lets go completely'] = Math.abs(get()) < 1e-9 || get(); }
+    R.seek(210); await w(300); const m0 = R.stretch; L.updateButtonValue('trigger', 1); await w(200); const m1 = R.stretch; await w(2300); const m2 = R.stretch; L.updateButtonValue('trigger', 0); o['surge is gradual, then much faster'] = m1/m0 < 1.09 && m2/m0 > 1.45 || [m0, m1, m2].join(' ');
+    // The loop
+    R.seek(30); await w(200); R.play.clear(); await press(Q, 'b-button'); await w(400); await press(Q, 'b-button'); o['B taps notes into the loop'] = R.play.order.length === 2 && /loop=/.test(location.hash); await press(L, 'thumbstick'); await w(300); o['left stick click takes one back'] = R.play.order.length === 1; await press(L, 'thumbstick', 1100); await w(200); o['holding it clears the loop'] = R.play.order.length === 0;
+    // Seed: on a bar, at least two beats later
+    R.seek(31); await w(100); const s0 = R.seed, h0 = R.t; await press(Q, 'a-button'); const at = R.arm?.at; o['A arms a new seed on a bar'] = near(at, 2.5, 1e-6) && at - h0 >= 1.2 && R.seed === s0; await until(() => R.seed !== s0); o['the new seed lands there'] = Math.abs(R.t - at) < .06 || `${R.t} vs ${at}`;
+    R.seek(33); await w(100); await press(L, 'x-button'); o['X arms the next act'] = R.arm?.kind === 'act'; await press(L, 'x-button'); o['X again cancels'] = !R.arm; await press(L, 'x-button'); await until(() => R.t > 60); o['the next act arrives with a one-bar lead-in'] = R.t >= 62.5 && R.t < 62.8 || R.t;
+    // Hold your breath
+    R.seek(35); await w(100); L.updateButtonValue('y-button', 1); await w(2700); o['Y dims and opens the wall'] = U.uDim.value < .78; L.updateButtonValue('y-button', 0); await w(60); const d = R.play.drops.at(-1); o['letting go drops on the next beat'] = !!d && near(d.t, B, 1e-6) && d.size === .7 || JSON.stringify(d);
+    // Menu
+    await w(1500); const click = v => { L.updateButtonValue('thumbstick', v); Q.updateButtonValue('thumbstick', v); }; click(1); await w(120); click(0); await w(200); o['both stick clicks open the menu'] = R.menuOpen; const t1 = R.t;
+    L.updateButtonValue('trigger', 1); await w(400); o['controls rest while it is open'] = R.play.b.lt < .01; L.updateButtonValue('trigger', 0); o['the ride goes on behind it'] = R.t > t1 + .3;
+    const step = async (c, x, y) => { axis(c, x, y); await w(60); axis(c, 0, 0); await w(60); }, seen = new Set(); for (let i = 0; i < 16; i++) { await step(L, 0, 1); seen.add(R.focus); } for (let i = 0; i < 3; i++) { await step(Q, 1, 0); if (R.focus) seen.add(R.focus); } o['a stick reaches every slider'] = R.ROWS.every(x => seen.has(x.id)) || [...seen].join(' ');
+    while (R.focus !== 'speed') await step(L, 0, 1); const sp = R.knobs.speed; await step(L, 1, 0); o['and changes it'] = R.knobs.speed > sp; await press(Q, 'b-button'); o['B closes'] = !R.menuOpen; return o; });
+  for (const [k, v] of Object.entries(r)) check(k, v === true, v === true ? '' : String(v));
+  // The real menu button. The emulated controller has none, so give its gamepad a button 7.
+  const mb = await p.evaluate(async () => { const R = __ride, src = R.hands.slots.find(s => s.src.handedness === 'left').src, real = src.gamepad, fake = v => ({ axes: real.axes, buttons: [...Array.from({ length: 7 }, (_, i) => real.buttons[i] || { pressed: false, value: 0 }), { pressed: v, value: +v }], hapticActuators: [] }), slot = R.hands.slots.find(s => s.src === src), wear = (v, profiles) => { slot.src = { handedness: 'left', hand: null, gamepad: fake(v), profiles }; };
+    const tap = async pr => { wear(true, pr); await w(100); wear(false, pr); await w(100); }; const plus = ['meta-quest-touch-plus', 'oculus-touch-v3'], o = {}; await tap(plus); o.opens = R.menuOpen; await tap(plus); o.closes = !R.menuOpen; await tap(['meta-quest-touch-pro', 'oculus-touch-v3']); o['is only read on a controller that has it'] = !R.menuOpen; slot.src = src; return o; });
+  for (const [k, v] of Object.entries(mb)) check('menu button ' + k, v);
+  await p.evaluate(async () => { const R = __ride; R.seek(45); R.openMenu(true); await w(200); }); await p.screenshot({ path: out + 'menu-ride.png' }); await p.evaluate(async () => { __ride.BTN.find(b => b.id === 'legend').go(); __ride.openMenu(false); __ride.openMenu(true); __ride.BTN.find(b => b.id === 'legend').go(); await w(50); __ride.knobs.speed += 0; }); await p.evaluate(async () => { await press(L, 'x-button'); await w(200); });
+  await p.evaluate(() => { const c = __ride.menu.x.canvas; c.id = 'shot'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;height:760px'; document.body.append(c); }); await p.waitForTimeout(200); await p.screenshot({ path: out + 'legend.png' }); await p.evaluate(() => { document.getElementById('shot').remove(); __ride.openMenu(false); });
+  // Sound, before the volume knob's soft clip and after the limiter.
+  const a = await p.evaluate(async () => { const R = __ride, s = R.score, c = s.ctx, post = c.createAnalyser(), o = { rms: {}, peak: 0 }; post.fftSize = 32768; post.smoothingTimeConstant = 0; s.limit.connect(post); const d = new Float32Array(32768), F = new Float32Array(16384);
+    const take = async () => { post.getFloatTimeDomainData(d); let sq = 0, pk = 0; for (const x of d) { sq += x*x; pk = Math.max(pk, Math.abs(x)); } post.getFloatFrequencyData(F); const hz = c.sampleRate/32768; let low = 0; for (let i = Math.ceil(80/hz); i < 250/hz; i++) low += 10**(F[i]/10); return { rms: 10*Math.log10(sq/d.length + 1e-12), pk, low: 10*Math.log10(low + 1e-12) }; };
+    for (const t of [10, 45, 90, 104, 135, 170, 190, 215, 240, 262, 290]) { R.seek(t); await w(2600); const x = []; for (let i = 0; i < 4; i++) { x.push(await take()); await w(350); } o.rms[t] = +(10*Math.log10(x.reduce((s, y) => s + 10**(y.rms/10), 0)/4)).toFixed(1); o.peak = Math.max(o.peak, ...x.map(y => y.pk)); }
+    o.drops = {}; for (const t of [65, 110, 200]) { R.seek(t - 5.5); await until(() => R.t >= t - .04); const before = await take(); await until(() => R.t >= t + .8); const after = await take(); o.drops[t] = +(after.low - before.low).toFixed(1); o.peak = Math.max(o.peak, after.pk); }
+    R.seek(210); await w(200); let voices = 0; for (let i = 0; i < 40; i++) { Q.updateButtonValue('trigger', i % 2); L.updateAxes('thumbstick', i % 3 - 1, i % 2 ? -1 : 1); Q.updateButtonValue('b-button', i % 2); await w(100); voices = Math.max(voices, s.voices.length); o.pan = Math.max(o.pan || 0, s.panners.filter(e => e > c.currentTime).length); o.peak = Math.max(o.peak, (await take()).pk); } o.voices = voices; return o; });
+  console.log('     loudness, dB:', JSON.stringify(a.rms)); check('Stillness is at least 20 dB below Descent', a.rms[215] - a.rms[262] >= 20, `${(a.rms[215]-a.rms[262]).toFixed(1)} dB`);
+  for (const [t, v] of Object.entries(a.drops)) check(`bass jumps at the ${t} s drop`, v >= 6, `${v} dB`); check('never clips', a.peak < 1, `peak ${a.peak.toFixed(2)}`); check('voices stay within budget while mashing', a.pan <= 8 && a.voices <= 32, `${a.pan} in 3D, ${a.voices} in all`);
+  check('No page errors', !errs.length, [...new Set(errs)].slice(0, 4).join('\n'));
+} finally { await S.stop(); }
+check.done();

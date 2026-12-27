@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Form Constants</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;font:16px/1.45 ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;height:100vh;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none;cursor:grab}
+#intro{position:fixed;left:clamp(20px,5vw,72px);bottom:150px;max-width:33rem;max-height:calc(100vh - 170px);overflow:auto;transition:opacity .8s;text-shadow:0 1px 14px #000,0 0 3px #000}
+h1{font-size:clamp(2.6rem,7vw,5rem);line-height:.95;margin:0 0 .8rem;letter-spacing:-.03em;font-weight:700}
+#intro p{margin:0 0 .9rem}.warn{font-size:.9rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;pointer-events:auto}
+button{font:inherit;color:#fff;background:rgba(10,8,24,.72);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:.6rem 1.15rem;cursor:pointer}
+button:hover{background:rgba(60,50,110,.85)}button:focus-visible,input:focus-visible{outline:2px solid #ffd76a;outline-offset:2px}
+#intro::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(4,2,12,.86),rgba(4,2,12,.7) min(38rem,60%),transparent min(56rem,100%))}
+#help{margin:12px 0 0;padding:12px 0 0 1.1rem;border-top:1px solid rgba(255,255,255,.18);font-size:.85rem;color:#d3cde8}#help li{margin:.25rem 0}
+#vr{background:#ffd76a;color:#1a1030;border-color:#ffd76a;font-weight:700}#vr:disabled{background:rgba(10,8,24,.72);color:#aaa3c4;border-color:rgba(255,255,255,.15);cursor:default}
+button[aria-pressed=true]{background:#5a48c8}
+#dock{position:fixed;left:0;right:0;bottom:0;padding:16px clamp(20px,5vw,72px) 20px;background:linear-gradient(transparent,rgba(0,0,0,.8));transition:opacity .8s}
+#line{height:3px;background:rgba(255,255,255,.2);border-radius:2px;margin-bottom:6px}#bar{height:100%;width:0;background:#ffd76a;border-radius:2px}
+#acts{display:flex;gap:2px;margin-bottom:10px}#acts button{flex:1 1 0;min-width:0;background:none;border:0;border-radius:6px;padding:.3rem .2rem;font-size:.82rem;color:#d3cde8;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#acts button[aria-current]{color:#ffd76a;font-weight:600}
+#clock{align-self:center;margin-left:auto;font-variant-numeric:tabular-nums}
+#panel{position:fixed;right:clamp(12px,3vw,36px);top:24px;width:340px;max-width:calc(100vw - 24px);max-height:calc(100vh - 190px);overflow:auto;padding:16px 18px;background:rgba(10,8,24,.88);border-radius:18px;display:none}
+.tuning #panel{display:block}#panel label{display:grid;grid-template-columns:8rem 1fr 2.6rem;gap:8px;align-items:center;font-size:.9rem;margin:.3rem 0}
+#panel output{text-align:right;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:#ffd76a}
+#seed{width:6rem;font:inherit;color:#fff;background:rgba(255,255,255,.1);border:0;border-radius:8px;padding:.35rem .6rem}.sr{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.riding #intro{opacity:0;visibility:hidden}.riding:not(.tuning) #dock{opacity:0}.riding #dock:hover,.riding #dock:focus-within{opacity:1!important}
+#panel .sr label{display:block;margin:0}#pal{margin-left:auto;white-space:nowrap}
+@media(max-width:640px){#acts{display:none}#intro{bottom:170px;right:20px;max-height:calc(100dvh - 190px)}#intro::before{background:rgba(4,2,12,.72)}h1{font-size:2.4rem}#intro p{font-size:.88rem;margin-bottom:.6rem}.tuning #intro{visibility:hidden}}
+</style></head><body>
+<main id="intro"><h1 id="title">Form Constants</h1>
+<p data-copy="intro"></p><p class="warn" data-copy="warning"></p>
+<div class="row"><button id="vr" data-copy="enterVR" disabled></button></div>
+<p class="warn" data-copy="need" style="margin-top:.9rem"></p><p class="warn" data-copy="hint"></p><p id="note" class="warn" role="status"></p></main>
+<aside id="panel"><div class="sr"><label for="seed" data-copy="seed"></label><input id="seed" inputmode="numeric"><span id="pal"></span></div><div id="knobs"></div><ul id="help"></ul></aside>
+<footer id="dock"><div id="line"><div id="bar"></div></div><nav id="acts"></nav>
+<div class="row"><button id="play" data-copy="watch"></button><button id="permute" data-copy="newSeed"></button><button id="tune" data-copy="controls"></button><button id="stereo" data-copy="sideBySide" aria-pressed="false"></button><span id="clock">5:00</span></div></footer>
+<script type="module" src="src/main.js"></script></body></html>
