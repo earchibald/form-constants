@@ -4,7 +4,7 @@ Form Constants is a five-minute fly-through for the Meta Quest 3 web browser whe
 
 ## Ride it
 
-Open https://earchibald.github.io/form-constants/ in the Quest 3 browser and choose "Enter VR". Without a headset, the same page plays flat in any desktop or phone browser.
+Open https://fc.blocknothing.org/ in the Quest 3 browser and choose "Enter VR". Without a headset, the same page plays flat in any desktop or phone browser.
 
 Adding `?res=1.3` to the address sharpens the picture from the `1.1` default. Lower it if frames run late; the page reports late frames after each ride.
 
